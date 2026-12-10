@@ -1,0 +1,8 @@
+{"id":"plant-01","question":"What happens when the cooling pump stalls?","references":["The cooling pump stall triggers a high-temperature alarm."],"evidence":["The cooling pump stall triggers a high-temperature alarm. The access door closes at midnight."]}
+{"id":"plant-02","question":"What does the optical interlock do?","references":["The optical interlock stops the conveyor."],"evidence":["The optical interlock stops the conveyor. The conveyor indicator remains green during startup."]}
+{"id":"plant-03","question":"How often is the pressure sensor calibrated?","references":["Every six months","The pressure sensor is calibrated every six months."],"evidence":["The pressure sensor is calibrated every six months. Filter pads are replaced monthly."]}
+{"id":"plant-04","question":"Which material is specified for the housing?","references":["Aluminum"],"evidence":["The housing is specified as aluminum. The shaft is specified as steel."]}
+{"id":"plant-05","question":"At what threshold does mode B activate?","references":["70 degrees Celsius"],"evidence":["Mode B activates at 70 degrees Celsius. Mode A activates at 50 degrees Celsius."]}
+{"id":"plant-06","question":"What is the purge duration?","references":["The purge duration is 20 seconds."],"evidence":["The purge duration is 20 seconds. The drying duration is 45 seconds."]}
+{"id":"plant-07","question":"Which line ships the ceramic housings?","references":["Line B ships the ceramic housings."],"evidence":["Line A ships plastic housings. Line B ships the ceramic housings."]}
+{"id":"plant-08","question":"Which cabinet holds spare fuses?","references":["Cabinet 4 holds spare fuses."],"evidence":["There are four labeled storage cabinets. Cabinet 4 holds spare fuses."]}
