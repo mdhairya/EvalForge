@@ -26,10 +26,21 @@ b{display:inline-block;background:#edf2f8;border-radius:5px;padding:3px 8px;marg
 .cell small{display:block;margin-bottom:5px}details{margin-top:16px}summary{color:#365984;font-size:14px}p{white-space:pre-wrap}
 footer{justify-content:space-between;margin:18px 0}
 @media(max-width:660px){.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr 54px 54px}.row>*:nth-child(2){display:none}input,output{margin:0;width:100%}aside{padding:16px}nav{gap:5px}button{padding:8px}}
+#drop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;background:#fff;border:1px dashed #92afc8;border-radius:14px;margin-bottom:16px}
+#drop.drag{background:#dcfcf5;border-color:#00886c}#open{background:#114d48;color:white;font-weight:600}
+#save{margin-left:auto}#notice{color:#ad361b;margin-bottom:10px}
+#map{background:white;border:1px solid #dce4ed;border-radius:14px;padding:13px 20px;margin-top:12px}
+#matrix{overflow:auto}.strip{display:flex;align-items:center;gap:5px;margin:5px 0}
+.strip small{flex:0 0 108px}.strip button{flex:1 0 32px;padding:3px;font-weight:bold;border:1px solid transparent}
+.hit{background:#c5f1e8;color:#065e50}.miss{background:#ffdbce;color:#973419}
+.strip button:hover{border-color:currentColor}#map summary{font-weight:600;margin-bottom:6px}
+@media(max-width:660px){#drop small{order:3}.strip small{flex-basis:70px}}
 </style>
 <main>
 <header>◆ EvalForge <small id="dataset"></small></header>
-<aside><h1>Run comparison</h1><div class="row"><span>RUN</span><span></span><span>EXACT</span><span>TOKEN F1</span></div><div id="ranking"></div></aside>
+<div id="drop"><input hidden type="file" multiple id="files" accept=".jsonl"><button id="open">+ Open files</button><small>Drop a benchmark + 2 or more answer files, or add a run · JSONL</small><button id="save" title="Includes all questions, evidence and answers">Save HTML ↓</button></div>
+<div role="alert" id="notice"></div><aside><h1>Run comparison</h1><div class="row"><span>RUN</span><span></span><span>EXACT</span><span>TOKEN F1</span></div><div id="ranking"></div></aside>
+<details id="map" open><summary>Case results · select a cell to inspect</summary><div id="matrix"></div></details>
 <section><label>BASELINE<select id="base"></select></label><button id="swap" aria-label="Swap runs">⇄</button><label>CANDIDATE<select id="next"></select></label><output id="delta"></output></section>
 <nav><div id="filters"></div><input type="search" id="query" aria-label="Search cases" placeholder="Search cases"></nav>
 <footer><small id="summary"></small><button id="download">Export filtered JSONL ↓</button></footer>
@@ -41,20 +52,25 @@ footer{justify-content:space-between;margin:18px 0}
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const {dataset,cases,runs}=JSON.parse($('payload').textContent);
+let {dataset,cases,runs,pair}=JSON.parse($('payload').textContent);
 const pct=n=>(n*100).toFixed(1)+'%';
 function add(parent,tag,text='',cls=''){
  const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el
 }
-$('dataset').textContent=dataset+'  /  '+cases.length+' cases';
+const base=$('base'),next=$('next');
+function initialize(first,second){
+ $('query').value='';
+ for(const el of [base,next,$('ranking')])el.replaceChildren();
+ $('dataset').textContent=dataset+'  /  '+cases.length+' cases';
 for(const r of [...runs].sort((a,b)=>b.exact-a.exact||b.f1-a.f1)){
  const row=add($('ranking'),'div','','row');
  add(row,'span',r.name);add(add(row,'i'),'i').style.width=pct(r.exact);
  add(row,'span',pct(r.exact));add(row,'span',pct(r.f1));
 }
-const base=$('base'),next=$('next');
 runs.forEach((r,i)=>[base,next].forEach(s=>add(s,'option',r.name).value=i));
-next.value=1;
+base.value=first;next.value=second;
+matrix();compare()
+}
 let status='All',page=0,rows=[],visible=[];
 const labels=['Regressed','Fixed','Missed','Passed'],size=25;
 function compare(){
@@ -107,8 +123,8 @@ $('query').oninput=()=>{page=0;paint()};
 $('previous').onclick=()=>{page--;paint()};$('forward').onclick=()=>{page++;paint()};
 $('download').onclick=()=>{
  const text=visible.map(({c})=>JSON.stringify(c)).join('\n')+'\n';
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/x-ndjson'}));
- a.download='evalforge-cases.jsonl';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ saveFile(text,'evalforge-cases.jsonl','application/x-ndjson')
 };
-compare()
+/*IMPORT*/
+initialize(...(pair||[0,1]));
 </script></html>

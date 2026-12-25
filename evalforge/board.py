@@ -50,11 +50,20 @@ def build(dataset: Path, paths: list[Path]) -> dict:
 
 
 def render(data: dict) -> str:
+    # JS lowercasing lacks full Unicode case folding (e.g. German sharp S).
+    folds = {
+        ch: ch.casefold()
+        for ch in map(chr, range(0x110000))
+        if ch.casefold() != ch.lower()
+    }
+    importer = Path(__file__).with_name("import.js").read_text(encoding="utf-8-sig")
+    importer = importer.replace("__FOLDS__", json.dumps(folds))
     payload = json.dumps(data, allow_nan=False).replace("<", r"\u003c")
     return (
         Path(__file__)
         .with_name("board.html")
         .read_text(encoding="utf8")
+        .replace("/*IMPORT*/", importer)
         .replace("__DATA__", payload, 1)
     )
 

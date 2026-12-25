@@ -6,7 +6,7 @@ Compare saved runs from any LLM or RAG pipeline. EvalForge scores them locally, 
 
 ## Compare three runs in your browser
 
-[Download the interactive demo](https://github.com/mdhairya/EvalForge/releases/download/v0.3.0/EvalForge.html) and open it locally, or generate it yourself below.
+[Download the interactive demo](https://github.com/mdhairya/EvalForge/releases/download/v0.4.0/EvalForge.html) and open it locally. Drop one benchmark and two or more answer files together, or add answer files to the current benchmark. Everything runs locally in your browser. Select a cell to inspect a case (grid available up to 100 cases). **Save HTML** embeds all answers, references and evidence in the downloaded file. Keep private data private. To generate the same dashboard with Python, run the commands below.
 
 ![EvalForge ranking three synthetic runs and showing the newly incorrect answer](docs/board.png)
 
