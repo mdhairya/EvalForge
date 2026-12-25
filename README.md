@@ -16,6 +16,22 @@ Open **review.html** in your browser. In this synthetic example, two fixes lift 
 
 ![EvalForge report highlighting a wrong duration despite a higher overall score](docs/review.png)
 
+## Run Ollama or OpenAI directly
+
+Use a local model already installed in [Ollama](https://docs.ollama.com/api/chat). Start Ollama on port 11434 and replace `llama3.2` with your model name.
+
+```sh
+python -m evalforge.cli data/synthetic_qa.jsonl --ollama llama3.2 --save-predictions local.jsonl --output local.json
+```
+
+To compare against [OpenAI Responses](https://developers.openai.com/api/docs/guides/text), set `OPENAI_API_KEY` in your environment and choose a model available to your API account. **This sends each question and its evidence to OpenAI and can incur API charges.** References stay local. EvalForge requests `store=false`. Use only data you have permission to send.
+
+```sh
+python -m evalforge.cli data/synthetic_qa.jsonl --openai gpt-4.1-mini --baseline local.jsonl --save-predictions candidate.jsonl --html review.html --output scores.json
+```
+
+Both modes make one sequential request per example with a 120-second socket timeout. A failed request stops the run. Predictions are saved only after the evaluation finishes. For an offline replay, replace `--openai gpt-4.1-mini` with `--predictions candidate.jsonl` and remove `--save-predictions candidate.jsonl`. Model responses can vary across runs.
+
 ## Compare your own answers
 
 Create a UTF-8 benchmark with one JSON object per line. Save it as `qa.jsonl`.

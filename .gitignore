@@ -17,3 +17,6 @@ checkpoints/
 
 /review.html
 /scores.json
+/local.jsonl
+/local.json
+/candidate.jsonl

@@ -9,6 +9,7 @@ from evalforge.comparison import compare, load_answers
 from evalforge.core import SentenceRetrieval, evaluate, exact_match, load_dataset
 from evalforge.local_metrics import LocalEmbedder, LocalEntailmentModel
 from evalforge.metrics import EvidenceMetrics, SemanticSimilarity
+from evalforge.providers import Provider
 from evalforge.report import render
 
 
@@ -25,7 +26,19 @@ def main() -> None:
     parser.add_argument("--entailment-index", type=int, choices=range(3))
     parser.add_argument("--contradiction-index", type=int, choices=range(3))
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
+        "--ollama", metavar="MODEL", help="query Ollama on localhost:11434"
+    )
+    source.add_argument(
+        "--openai",
+        metavar="MODEL",
+        help="send questions and evidence to OpenAI (billable)",
+    )
     parser.add_argument(
+        "--save-predictions", type=Path, help="save reusable JSONL answers"
+    )
+    source.add_argument(
         "--predictions",
         type=Path,
         help="JSONL answers keyed by id instead of retrieval",
@@ -44,7 +57,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.fail_on_regression and not args.baseline:
         parser.error("--fail-on-regression requires --baseline")
-    paths = [p.resolve() for p in (args.output, args.html) if p]
+    paths = [p.resolve() for p in (args.output, args.html, args.save_predictions) if p]
     if len(set(paths)) != len(paths) or any(
         p and p.resolve() in paths
         for p in (args.dataset, args.predictions, args.baseline)
@@ -61,6 +74,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
         dataset = load_dataset(args.dataset)
+        baseline = load_answers(args.baseline, dataset) if args.baseline else None
         metrics = {"exact_match": exact_match}
         if args.embedding_model:
             metrics["semantic_similarity"] = SemanticSimilarity(
@@ -77,14 +91,30 @@ def main() -> None:
             )
             metrics["groundedness"] = evidence.groundedness
             metrics["factual_consistency"] = evidence.factual_consistency
-        model = (
-            load_answers(args.predictions, dataset)
-            if args.predictions
-            else SentenceRetrieval()
-        )
+        if args.openai is not None:
+            model = Provider("openai", args.openai)
+        elif args.ollama is not None:
+            model = Provider("ollama", args.ollama)
+        elif args.predictions:
+            model = load_answers(args.predictions, dataset)
+        else:
+            model = SentenceRetrieval()
         report = evaluate(dataset, model, metrics)
-        if args.baseline:
-            compare(report, dataset, load_answers(args.baseline, dataset))
+        if isinstance(model, Provider):
+            report["provider"] = model.provider
+            report["model"] = model.model
+        if baseline:
+            compare(report, dataset, baseline)
+        if args.save_predictions:
+            with args.save_predictions.open("w", encoding="utf-8") as dest:
+                for row in report["examples"]:
+                    print(
+                        json.dumps(
+                            {"id": row["id"], "answer": row["answer"]},
+                            ensure_ascii=False,
+                        ),
+                        file=dest,
+                    )
         output = (
             json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
         )
