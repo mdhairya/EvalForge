@@ -1,12 +1,18 @@
 # EvalForge
 
+**[Try EvalForge live →](https://mdhairya.github.io/EvalForge/)** · No download, sign-in or API key needed.
+
 **Catch broken answers even when your QA score goes up.**
 
 Compare saved runs from any LLM or RAG pipeline. EvalForge scores them locally, shows exactly which questions regressed, and can fail a CI job on a single lost match. The default workflow needs Python 3.11+ and no API keys, model downloads, or third-party packages.
 
 ## Compare three runs in your browser
 
-[Download the interactive demo](https://github.com/mdhairya/EvalForge/releases/download/v0.4.0/EvalForge.html) and open it locally. Drop one benchmark and two or more answer files together, or add answer files to the current benchmark. Everything runs locally in your browser. Select a cell to inspect a case (grid available up to 100 cases). **Save HTML** embeds all answers, references and evidence in the downloaded file. Keep private data private. To generate the same dashboard with Python, run the commands below.
+[Open the live demo](https://mdhairya.github.io/EvalForge/) and select **Show the regression**. The score climbs from 75% to 87.5%, but one answer confuses the purge time with the drying time. Select **Reset demo** to start over.
+
+Drop one benchmark and two or more answer files together. Files are processed in your browser. **Save HTML** includes all questions, answers and evidence. Only share reports with people who should see that data.
+
+Prefer to work offline? [Download the standalone dashboard](https://github.com/mdhairya/EvalForge/releases/download/v0.4.0/EvalForge.html) or generate one with Python below.
 
 ![EvalForge ranking three synthetic runs and showing the newly incorrect answer](docs/board.png)
 
