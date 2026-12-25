@@ -48,7 +48,7 @@ async function parseFile(file){
 }
 async function loadFiles(files){
  if(!files.length||$('open').disabled)return;
- $('open').disabled=true;
+ $('reset').disabled=true;$('open').disabled=true;
  $('notice').textContent='Reading local files…';
  try{
   const parsed=await Promise.all(Array.from(files,parseFile));
@@ -76,7 +76,7 @@ async function loadFiles(files){
   initialize(replacing?0:previous,replacing?1:runs.length-1);
   $('notice').textContent='';
  }catch(err){$('notice').textContent=err.message}
- finally{$('open').disabled=false;$('files').value=''}
+ finally{$('reset').disabled=false;$('open').disabled=false;$('files').value=''}
 }
 $('open').onclick=()=>$('files').click();
 $('files').onchange=e=>loadFiles(e.target.files);
@@ -108,7 +108,7 @@ function matrix(){
    btn.setAttribute('aria-label',r.name+' '+cases[i].id+(v.match?' match':' miss'));
    btn.onclick=()=>{
     if(r!==runs[base.value])next.value=runs.indexOf(r);
-    $('query').value=cases[i].id;compare();
+    selectedId=cases[i].id;$('query').value=selectedId;compare();
     $('cards').scrollIntoView({block:'start'});
    };
   });

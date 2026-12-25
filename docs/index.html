@@ -1,0 +1,275 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<meta name="description" content="Compare LLM answers in your browser. Find regressions, inspect evidence and score JSONL runs locally with EvalForge."><title>EvalForge • Run comparison</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6f9;color:#172945;margin:0;font:15px/1.5 system-ui;overflow-wrap:anywhere}
+main{width:min(1100px,94%);margin:auto;padding-bottom:50px}
+header,nav,section,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;padding:22px 0;font-size:20px;font-weight:750}
+small,label,b{font:600 12px/1.6 monospace;letter-spacing:.04em}
+small,label{color:#53667f}aside{background:#102642;color:white;padding:22px 28px;border-radius:18px}
+h1{font-size:24px;margin:0 0 14px}h2{font-size:18px;margin:10px 0 18px}
+.row{display:grid;grid-template-columns:minmax(80px,1fr) 2fr 72px 72px;padding:7px 0;text-align:right}
+.row span:first-child{text-align:left}.row:first-of-type{color:#99c4d8;font:600 12px monospace}
+i{height:10px;border-radius:3px;background:#304863;display:block}i i{background:#68dec9}
+section{margin:22px 0 14px;align-items:end}
+button,input,select{font:inherit;max-width:100%;background:white;color:inherit;border:1px solid #cdd6e3;padding:9px 12px;border-radius:8px}
+select{display:block;color:#172945;min-width:130px;font:500 15px system-ui}
+button,summary,select{cursor:pointer}button:hover{border-color:#4976af}button[aria-pressed=true]{background:#203f6c;color:white}
+#filters{display:flex;gap:5px;flex-wrap:wrap}input{margin-left:auto}label{max-width:100%}output{margin-left:auto;font-weight:600}
+article{background:white;padding:20px;border:1px solid #dae2eb;border-radius:14px;margin:12px 0}
+b{display:inline-block;background:#edf2f8;border-radius:5px;padding:3px 8px;margin-right:8px}
+.lost{background:#ffe8df;color:#a43319}.won{background:#dbf7ed;color:#00654f}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cell{border-left:3px solid #dfe6ef;padding-left:12px;white-space:pre-wrap}
+.cell small{display:block;margin-bottom:5px}details{margin-top:16px}summary{color:#365984;font-size:14px}p{white-space:pre-wrap}
+footer{justify-content:space-between;margin:18px 0}
+@media(max-width:660px){.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr 54px 54px}.row>*:nth-child(2){display:none}input,output{margin:0;width:100%}aside{padding:16px}nav{gap:5px}button{padding:8px}}
+#drop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;background:#fff;border:1px dashed #92afc8;border-radius:14px;margin-bottom:16px}
+#drop.drag{background:#dcfcf5;border-color:#00886c}#open{background:#114d48;color:white;font-weight:600}
+#save{margin-left:auto}#notice{color:#ad361b;margin-bottom:10px}
+#map{background:white;border:1px solid #dce4ed;border-radius:14px;padding:13px 20px;margin-top:12px}
+#matrix{overflow:auto}.strip{display:flex;align-items:center;gap:5px;margin:5px 0}
+.strip small{flex:0 0 108px}.strip button{flex:1 0 32px;padding:3px;font-weight:bold;border:1px solid transparent}
+.hit{background:#c5f1e8;color:#065e50}.miss{background:#ffdbce;color:#973419}
+.strip button:hover{border-color:currentColor}#map summary{font-weight:600;margin-bottom:6px}
+@media(max-width:660px){#drop small{order:3}.strip small{flex-basis:70px}}
+
+[hidden]{display:none!important}
+#guide{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:0 0 18px}
+#guide div{flex:1 1 350px}#guide h1{font-size:clamp(23px,3vw,32px);letter-spacing:-.035em;margin:0 0 4px}
+#guide p{margin:0;color:#475e78}
+#inspect{background:#15375c;color:white;padding:12px 16px;font-weight:600}
+header a{color:#124b54;font-size:14px;font-weight:600}
+header small{margin-right:auto}#drop small{flex:1 1 320px}
+#ranking .row{color:white;font:inherit}
+button:focus-visible,a:focus-visible{outline:3px solid #3578cf;outline-offset:3px}
+@media(max-width:660px){#drop small{flex-basis:100%}header small{order:3;width:100%}#drop{gap:6px}#save{margin-left:0}.strip small{flex-basis:66px}}
+</style>
+<main>
+<header>◆ EvalForge <small id="dataset"></small><a hidden id="repo" href="https://github.com/mdhairya/EvalForge" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a></header>
+<div hidden id="guide"><div><h1>Higher score. One new mistake.</h1><p>In this synthetic example, two answers improved and one got worse. Can you spot the wrong duration?</p></div><button id="inspect">Show the regression →</button></div>
+<div id="drop"><input hidden type="file" multiple id="files" accept=".jsonl"><button id="open">+ Open files</button><small>Drop a benchmark + 2 answer files or add a run (JSONL). Files stay in this browser.</small><button hidden id="reset">Reset demo</button><button id="save" title="Includes all questions, evidence and answers">Save HTML ↓</button></div>
+<div role="alert" id="notice"></div><aside><h1>Run comparison</h1><div class="row"><span>RUN</span><span></span><span>EXACT</span><span>TOKEN F1</span></div><div id="ranking"></div></aside>
+<details id="map" open><summary>Case results · select a cell to inspect</summary><div id="matrix"></div></details>
+<section><label>BASELINE<select id="base"></select></label><button id="swap" aria-label="Swap runs">⇄</button><label>CANDIDATE<select id="next"></select></label><output id="delta"></output></section>
+<nav><div id="filters"></div><input type="search" id="query" aria-label="Search cases" placeholder="Search cases"></nav>
+<footer><small id="summary"></small><button id="download">Export filtered JSONL ↓</button></footer>
+<div id="cards"></div>
+<footer><button id="previous">Previous</button><small id="page"></small><button id="forward">Next</button></footer>
+<small>Exact match determines status. Token F1 measures word overlap with the closest reference. A high score can still hide a wrong number.</small>
+</main>
+<script type="application/json" id="payload">{"dataset": "synthetic_qa.jsonl", "cases": [{"id": "plant-01", "question": "What happens when the cooling pump stalls?", "references": ["The cooling pump stall triggers a high-temperature alarm."], "evidence": ["The cooling pump stall triggers a high-temperature alarm. The access door closes at midnight."]}, {"id": "plant-02", "question": "What does the optical interlock do?", "references": ["The optical interlock stops the conveyor."], "evidence": ["The optical interlock stops the conveyor. The conveyor indicator remains green during startup."]}, {"id": "plant-03", "question": "How often is the pressure sensor calibrated?", "references": ["Every six months", "The pressure sensor is calibrated every six months."], "evidence": ["The pressure sensor is calibrated every six months. Filter pads are replaced monthly."]}, {"id": "plant-04", "question": "Which material is specified for the housing?", "references": ["Aluminum"], "evidence": ["The housing is specified as aluminum. The shaft is specified as steel."]}, {"id": "plant-05", "question": "At what threshold does mode B activate?", "references": ["70 degrees Celsius"], "evidence": ["Mode B activates at 70 degrees Celsius. Mode A activates at 50 degrees Celsius."]}, {"id": "plant-06", "question": "What is the purge duration?", "references": ["The purge duration is 20 seconds."], "evidence": ["The purge duration is 20 seconds. The drying duration is 45 seconds."]}, {"id": "plant-07", "question": "Which line ships the ceramic housings?", "references": ["Line B ships the ceramic housings."], "evidence": ["Line A ships plastic housings. Line B ships the ceramic housings."]}, {"id": "plant-08", "question": "Which cabinet holds spare fuses?", "references": ["Cabinet 4 holds spare fuses."], "evidence": ["There are four labeled storage cabinets. Cabinet 4 holds spare fuses."]}], "runs": [{"name": "before", "cells": [{"answer": "The cooling pump stall triggers a high-temperature alarm.", "match": 1.0, "f1": 1.0}, {"answer": "The optical interlock stops the conveyor.", "match": 1.0, "f1": 1.0}, {"answer": "The pressure sensor is calibrated every six months.", "match": 1.0, "f1": 1.0}, {"answer": "The housing is specified as aluminum.", "match": 0.0, "f1": 0.2857142857142857}, {"answer": "Mode B activates at 70 degrees Celsius.", "match": 0.0, "f1": 0.6}, {"answer": "The purge duration is 20 seconds.", "match": 1.0, "f1": 1.0}, {"answer": "Line B ships the ceramic housings.", "match": 1.0, "f1": 1.0}, {"answer": "Cabinet 4 holds spare fuses.", "match": 1.0, "f1": 1.0}], "exact": 0.75, "f1": 0.8607142857142858}, {"name": "after", "cells": [{"answer": "The cooling pump stall triggers a high-temperature alarm.", "match": 1.0, "f1": 1.0}, {"answer": "The optical interlock stops the conveyor.", "match": 1.0, "f1": 1.0}, {"answer": "The pressure sensor is calibrated every six months.", "match": 1.0, "f1": 1.0}, {"answer": "Aluminum", "match": 1.0, "f1": 1.0}, {"answer": "70 degrees Celsius", "match": 1.0, "f1": 1.0}, {"answer": "The purge duration is 45 seconds.", "match": 0.0, "f1": 0.8333333333333334}, {"answer": "Line B ships the ceramic housings.", "match": 1.0, "f1": 1.0}, {"answer": "Cabinet 4 holds spare fuses.", "match": 1.0, "f1": 1.0}], "exact": 0.875, "f1": 0.9791666666666666}, {"name": "alternate", "cells": [{"answer": "The cooling pump stall triggers a high-temperature alarm.", "match": 1.0, "f1": 1.0}, {"answer": "Stops the conveyor", "match": 0.0, "f1": 0.6666666666666666}, {"answer": "The pressure sensor is calibrated every six months.", "match": 1.0, "f1": 1.0}, {"answer": "Aluminum", "match": 1.0, "f1": 1.0}, {"answer": "70 degrees Celsius", "match": 1.0, "f1": 1.0}, {"answer": "The purge duration is 20 seconds.", "match": 1.0, "f1": 1.0}, {"answer": "Line B ships the ceramic housings.", "match": 1.0, "f1": 1.0}, {"answer": "Cabinet 3 holds spare fuses.", "match": 0.0, "f1": 0.8}], "exact": 0.75, "f1": 0.9333333333333333}], "demo": true}</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const original=JSON.parse($('payload').textContent);
+let {dataset,cases,runs,pair}=original;
+let selectedId=null;
+$('repo').hidden=!original.demo;
+$('reset').onclick=()=>{
+ ({dataset,cases,runs}=original);
+ $('notice').textContent='';
+ initialize(0,1);
+};
+$('inspect').onclick=()=>{
+ initialize(0,1);
+ status='Regressed';paint();
+ $('cards').querySelector('details').open=true;
+ $('cards').scrollIntoView({block:'start'});
+};
+const pct=n=>(n*100).toFixed(1)+'%';
+function add(parent,tag,text='',cls=''){
+ const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el
+}
+const base=$('base'),next=$('next');
+function initialize(first,second){
+ selectedId=null;
+ $('reset').hidden=!original.demo;
+ $('query').value='';
+ for(const el of [base,next,$('ranking')])el.replaceChildren();
+ $('dataset').textContent=dataset+'  /  '+cases.length+' cases';
+for(const r of [...runs].sort((a,b)=>b.exact-a.exact||b.f1-a.f1)){
+ const row=add($('ranking'),'div','','row');
+ add(row,'span',r.name);add(add(row,'i'),'i').style.width=pct(r.exact);
+ add(row,'span',pct(r.exact));add(row,'span',pct(r.f1));
+}
+runs.forEach((r,i)=>[base,next].forEach(s=>add(s,'option',r.name).value=i));
+base.value=first;next.value=second;
+matrix();compare()
+}
+let status='All',page=0,rows=[],visible=[];
+const labels=['Regressed','Fixed','Missed','Passed'],size=25;
+function compare(){
+ $('guide').hidden=!(original.demo && runs===original.runs && base.value==='0' && next.value==='1');
+ const a=runs[base.value],b=runs[next.value],change=(b.exact-a.exact)*100;
+ $('delta').textContent=(change>0?'+':'')+change.toFixed(1)+' pp exact match';
+ rows=cases.map((c,i)=>{
+  const left=a.cells[i],right=b.cells[i];
+  const rank=left.match?(right.match?3:0):(right.match?1:2);
+  return {c,left,right,rank,i};
+ }).sort((x,y)=>x.rank-y.rank);
+ status='All';page=0;paint()
+}
+for(const [s,other] of [[base,next],[next,base]]){
+ s.onchange=()=>{if(s.value===other.value)other.value=(+s.value+1)%runs.length;compare()}
+}
+$('swap').onclick=()=>{const old=base.value;base.value=next.value;next.value=old;compare()};
+function paint(){
+ const q=$('query').value.toLowerCase();
+ const found=rows.filter(({c,left,right})=>selectedId!==null?c.id===selectedId:!q||[c.id,c.question,...c.evidence,...c.references,left.answer,right.answer].some(v=>v.toLowerCase().includes(q)));
+ $('filters').replaceChildren();
+ for(const name of ['All',...labels]){
+  const subset=name==='All'?found:found.filter(r=>labels[r.rank]===name);
+  const btn=add($('filters'),'button',name+' '+subset.length);
+  btn.setAttribute('aria-pressed',name===status);
+  if(name===status)visible=subset;
+  btn.onclick=()=>{status=name;page=0;paint()}
+ }
+ $('summary').textContent=visible.length+' of '+cases.length+' cases';
+ $('download').disabled=!visible.length;
+ $('cards').replaceChildren();
+ if(!visible.length)add($('cards'),'p','No matching cases. Try another filter or search.');
+ for(const {c,left,right,rank,i} of visible.slice(page*size,(page+1)*size)){
+  const card=add($('cards'),'article');
+  add(card,'b',labels[rank].toUpperCase(),['lost','won'][rank]||'');add(card,'small',c.id);
+  add(card,'h2',c.question);
+  const grid=add(card,'div','','grid');
+  for(const [label,value] of [[runs[base.value].name,left],[runs[next.value].name,right],['References',null]]){
+   const cell=add(grid,'div','','cell');
+   add(cell,'small',label+(value?' · F1 '+pct(value.f1):''));
+   add(cell,'span',value?value.answer||'(empty)':c.references.join('\n'));
+  }
+  const details=add(card,'details');add(details,'summary','Evidence and all runs');
+  add(details,'p',c.evidence.join('\n')||'No evidence supplied');
+  for(const r of runs)add(details,'p',r.name+' • '+(r.cells[i].match?'Match':'Miss')+' — '+r.cells[i].answer)
+ }
+ $('previous').disabled=!page;$('forward').disabled=(page+1)*size>=visible.length;
+ $('page').textContent=visible.length?'Page '+(page+1)+' / '+Math.ceil(visible.length/size):'';
+}
+$('query').oninput=()=>{selectedId=null;page=0;paint()};
+$('previous').onclick=()=>{page--;paint()};$('forward').onclick=()=>{page++;paint()};
+$('download').onclick=()=>{
+ const text=visible.map(({c})=>JSON.stringify(c)).join('\n')+'\n';
+ saveFile(text,'evalforge-cases.jsonl','application/x-ndjson')
+};
+// Local file import. Keep the previous report intact if any input is invalid.
+const folds={"\u00b5": "\u03bc", "\u00df": "ss", "\u0149": "\u02bcn", "\u017f": "s", "\u01f0": "j\u030c", "\u0345": "\u03b9", "\u0390": "\u03b9\u0308\u0301", "\u03b0": "\u03c5\u0308\u0301", "\u03c2": "\u03c3", "\u03d0": "\u03b2", "\u03d1": "\u03b8", "\u03d5": "\u03c6", "\u03d6": "\u03c0", "\u03f0": "\u03ba", "\u03f1": "\u03c1", "\u03f5": "\u03b5", "\u0587": "\u0565\u0582", "\u13a0": "\u13a0", "\u13a1": "\u13a1", "\u13a2": "\u13a2", "\u13a3": "\u13a3", "\u13a4": "\u13a4", "\u13a5": "\u13a5", "\u13a6": "\u13a6", "\u13a7": "\u13a7", "\u13a8": "\u13a8", "\u13a9": "\u13a9", "\u13aa": "\u13aa", "\u13ab": "\u13ab", "\u13ac": "\u13ac", "\u13ad": "\u13ad", "\u13ae": "\u13ae", "\u13af": "\u13af", "\u13b0": "\u13b0", "\u13b1": "\u13b1", "\u13b2": "\u13b2", "\u13b3": "\u13b3", "\u13b4": "\u13b4", "\u13b5": "\u13b5", "\u13b6": "\u13b6", "\u13b7": "\u13b7", "\u13b8": "\u13b8", "\u13b9": "\u13b9", "\u13ba": "\u13ba", "\u13bb": "\u13bb", "\u13bc": "\u13bc", "\u13bd": "\u13bd", "\u13be": "\u13be", "\u13bf": "\u13bf", "\u13c0": "\u13c0", "\u13c1": "\u13c1", "\u13c2": "\u13c2", "\u13c3": "\u13c3", "\u13c4": "\u13c4", "\u13c5": "\u13c5", "\u13c6": "\u13c6", "\u13c7": "\u13c7", "\u13c8": "\u13c8", "\u13c9": "\u13c9", "\u13ca": "\u13ca", "\u13cb": "\u13cb", "\u13cc": "\u13cc", "\u13cd": "\u13cd", "\u13ce": "\u13ce", "\u13cf": "\u13cf", "\u13d0": "\u13d0", "\u13d1": "\u13d1", "\u13d2": "\u13d2", "\u13d3": "\u13d3", "\u13d4": "\u13d4", "\u13d5": "\u13d5", "\u13d6": "\u13d6", "\u13d7": "\u13d7", "\u13d8": "\u13d8", "\u13d9": "\u13d9", "\u13da": "\u13da", "\u13db": "\u13db", "\u13dc": "\u13dc", "\u13dd": "\u13dd", "\u13de": "\u13de", "\u13df": "\u13df", "\u13e0": "\u13e0", "\u13e1": "\u13e1", "\u13e2": "\u13e2", "\u13e3": "\u13e3", "\u13e4": "\u13e4", "\u13e5": "\u13e5", "\u13e6": "\u13e6", "\u13e7": "\u13e7", "\u13e8": "\u13e8", "\u13e9": "\u13e9", "\u13ea": "\u13ea", "\u13eb": "\u13eb", "\u13ec": "\u13ec", "\u13ed": "\u13ed", "\u13ee": "\u13ee", "\u13ef": "\u13ef", "\u13f0": "\u13f0", "\u13f1": "\u13f1", "\u13f2": "\u13f2", "\u13f3": "\u13f3", "\u13f4": "\u13f4", "\u13f5": "\u13f5", "\u13f8": "\u13f0", "\u13f9": "\u13f1", "\u13fa": "\u13f2", "\u13fb": "\u13f3", "\u13fc": "\u13f4", "\u13fd": "\u13f5", "\u1c80": "\u0432", "\u1c81": "\u0434", "\u1c82": "\u043e", "\u1c83": "\u0441", "\u1c84": "\u0442", "\u1c85": "\u0442", "\u1c86": "\u044a", "\u1c87": "\u0463", "\u1c88": "\ua64b", "\u1e96": "h\u0331", "\u1e97": "t\u0308", "\u1e98": "w\u030a", "\u1e99": "y\u030a", "\u1e9a": "a\u02be", "\u1e9b": "\u1e61", "\u1e9e": "ss", "\u1f50": "\u03c5\u0313", "\u1f52": "\u03c5\u0313\u0300", "\u1f54": "\u03c5\u0313\u0301", "\u1f56": "\u03c5\u0313\u0342", "\u1f80": "\u1f00\u03b9", "\u1f81": "\u1f01\u03b9", "\u1f82": "\u1f02\u03b9", "\u1f83": "\u1f03\u03b9", "\u1f84": "\u1f04\u03b9", "\u1f85": "\u1f05\u03b9", "\u1f86": "\u1f06\u03b9", "\u1f87": "\u1f07\u03b9", "\u1f88": "\u1f00\u03b9", "\u1f89": "\u1f01\u03b9", "\u1f8a": "\u1f02\u03b9", "\u1f8b": "\u1f03\u03b9", "\u1f8c": "\u1f04\u03b9", "\u1f8d": "\u1f05\u03b9", "\u1f8e": "\u1f06\u03b9", "\u1f8f": "\u1f07\u03b9", "\u1f90": "\u1f20\u03b9", "\u1f91": "\u1f21\u03b9", "\u1f92": "\u1f22\u03b9", "\u1f93": "\u1f23\u03b9", "\u1f94": "\u1f24\u03b9", "\u1f95": "\u1f25\u03b9", "\u1f96": "\u1f26\u03b9", "\u1f97": "\u1f27\u03b9", "\u1f98": "\u1f20\u03b9", "\u1f99": "\u1f21\u03b9", "\u1f9a": "\u1f22\u03b9", "\u1f9b": "\u1f23\u03b9", "\u1f9c": "\u1f24\u03b9", "\u1f9d": "\u1f25\u03b9", "\u1f9e": "\u1f26\u03b9", "\u1f9f": "\u1f27\u03b9", "\u1fa0": "\u1f60\u03b9", "\u1fa1": "\u1f61\u03b9", "\u1fa2": "\u1f62\u03b9", "\u1fa3": "\u1f63\u03b9", "\u1fa4": "\u1f64\u03b9", "\u1fa5": "\u1f65\u03b9", "\u1fa6": "\u1f66\u03b9", "\u1fa7": "\u1f67\u03b9", "\u1fa8": "\u1f60\u03b9", "\u1fa9": "\u1f61\u03b9", "\u1faa": "\u1f62\u03b9", "\u1fab": "\u1f63\u03b9", "\u1fac": "\u1f64\u03b9", "\u1fad": "\u1f65\u03b9", "\u1fae": "\u1f66\u03b9", "\u1faf": "\u1f67\u03b9", "\u1fb2": "\u1f70\u03b9", "\u1fb3": "\u03b1\u03b9", "\u1fb4": "\u03ac\u03b9", "\u1fb6": "\u03b1\u0342", "\u1fb7": "\u03b1\u0342\u03b9", "\u1fbc": "\u03b1\u03b9", "\u1fbe": "\u03b9", "\u1fc2": "\u1f74\u03b9", "\u1fc3": "\u03b7\u03b9", "\u1fc4": "\u03ae\u03b9", "\u1fc6": "\u03b7\u0342", "\u1fc7": "\u03b7\u0342\u03b9", "\u1fcc": "\u03b7\u03b9", "\u1fd2": "\u03b9\u0308\u0300", "\u1fd3": "\u03b9\u0308\u0301", "\u1fd6": "\u03b9\u0342", "\u1fd7": "\u03b9\u0308\u0342", "\u1fe2": "\u03c5\u0308\u0300", "\u1fe3": "\u03c5\u0308\u0301", "\u1fe4": "\u03c1\u0313", "\u1fe6": "\u03c5\u0342", "\u1fe7": "\u03c5\u0308\u0342", "\u1ff2": "\u1f7c\u03b9", "\u1ff3": "\u03c9\u03b9", "\u1ff4": "\u03ce\u03b9", "\u1ff6": "\u03c9\u0342", "\u1ff7": "\u03c9\u0342\u03b9", "\u1ffc": "\u03c9\u03b9", "\uab70": "\u13a0", "\uab71": "\u13a1", "\uab72": "\u13a2", "\uab73": "\u13a3", "\uab74": "\u13a4", "\uab75": "\u13a5", "\uab76": "\u13a6", "\uab77": "\u13a7", "\uab78": "\u13a8", "\uab79": "\u13a9", "\uab7a": "\u13aa", "\uab7b": "\u13ab", "\uab7c": "\u13ac", "\uab7d": "\u13ad", "\uab7e": "\u13ae", "\uab7f": "\u13af", "\uab80": "\u13b0", "\uab81": "\u13b1", "\uab82": "\u13b2", "\uab83": "\u13b3", "\uab84": "\u13b4", "\uab85": "\u13b5", "\uab86": "\u13b6", "\uab87": "\u13b7", "\uab88": "\u13b8", "\uab89": "\u13b9", "\uab8a": "\u13ba", "\uab8b": "\u13bb", "\uab8c": "\u13bc", "\uab8d": "\u13bd", "\uab8e": "\u13be", "\uab8f": "\u13bf", "\uab90": "\u13c0", "\uab91": "\u13c1", "\uab92": "\u13c2", "\uab93": "\u13c3", "\uab94": "\u13c4", "\uab95": "\u13c5", "\uab96": "\u13c6", "\uab97": "\u13c7", "\uab98": "\u13c8", "\uab99": "\u13c9", "\uab9a": "\u13ca", "\uab9b": "\u13cb", "\uab9c": "\u13cc", "\uab9d": "\u13cd", "\uab9e": "\u13ce", "\uab9f": "\u13cf", "\uaba0": "\u13d0", "\uaba1": "\u13d1", "\uaba2": "\u13d2", "\uaba3": "\u13d3", "\uaba4": "\u13d4", "\uaba5": "\u13d5", "\uaba6": "\u13d6", "\uaba7": "\u13d7", "\uaba8": "\u13d8", "\uaba9": "\u13d9", "\uabaa": "\u13da", "\uabab": "\u13db", "\uabac": "\u13dc", "\uabad": "\u13dd", "\uabae": "\u13de", "\uabaf": "\u13df", "\uabb0": "\u13e0", "\uabb1": "\u13e1", "\uabb2": "\u13e2", "\uabb3": "\u13e3", "\uabb4": "\u13e4", "\uabb5": "\u13e5", "\uabb6": "\u13e6", "\uabb7": "\u13e7", "\uabb8": "\u13e8", "\uabb9": "\u13e9", "\uabba": "\u13ea", "\uabbb": "\u13eb", "\uabbc": "\u13ec", "\uabbd": "\u13ed", "\uabbe": "\u13ee", "\uabbf": "\u13ef", "\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl", "\ufb05": "st", "\ufb06": "st", "\ufb13": "\u0574\u0576", "\ufb14": "\u0574\u0565", "\ufb15": "\u0574\u056b", "\ufb16": "\u057e\u0576", "\ufb17": "\u0574\u056d"};
+function tokenize(value){
+ const text=Array.from(value.normalize('NFKC'),ch=>folds[ch]??ch.toLowerCase()).join('');
+ return text.match(/[\p{L}\p{N}]+/gu)||[];
+}
+function score(answer,refs){
+ const words=tokenize(answer),counts=new Map();
+ for(const w of words)counts.set(w,(counts.get(w)||0)+1);
+ let match=0,f1=0;
+ if(words.length)for(const ref of refs){
+  const left=new Map(counts);
+  let shared=0;
+  for(const w of ref)if(left.get(w)>0){shared++;left.set(w,left.get(w)-1)}
+  f1=Math.max(f1,2*shared/(words.length+ref.length));
+  if(words.length===ref.length&&words.every((w,i)=>w===ref[i]))match=1;
+ }
+ return {answer,match,f1};
+}
+const nonblank=v=>typeof v==='string'&&v.trim().length>0;
+async function parseFile(file){
+ const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+ const records=new Map();
+ let kind;
+ for(const [index,line] of text.split(/\r?\n/).entries()){
+  if(!line.trim())continue;
+  function fail(msg){throw Error(file.name+' · line '+(index+1)+' · '+msg)}
+  let r;
+  try{r=JSON.parse(line)}catch{fail('Invalid JSON')}
+  if(!nonblank(r?.id))fail('Missing string ID');
+  if(records.has(r.id))fail('Duplicate ID '+r.id);
+  const type=Object.hasOwn(r,'references')?'benchmark':'answers';
+  if(kind&&kind!==type)fail('Mixed file types');
+  kind=type;
+  if(type==='benchmark'){
+   const {id,question,references,evidence=[]}=r;
+   if(!nonblank(question)||!Array.isArray(references)||!references.length||
+     !references.every(nonblank)||!Array.isArray(evidence)||!evidence.every(nonblank))
+    fail('Check question, references and evidence');
+   records.set(id,{id,question,references,evidence});
+  }else{
+   if(typeof r.answer!=='string')fail('Expected a string answer');
+   records.set(r.id,r.answer);
+  }
+ }
+ if(!kind)throw Error(file.name+' is empty');
+ return {name:file.name,kind,records};
+}
+async function loadFiles(files){
+ if(!files.length||$('open').disabled)return;
+ $('reset').disabled=true;$('open').disabled=true;
+ $('notice').textContent='Reading local files…';
+ try{
+  const parsed=await Promise.all(Array.from(files,parseFile));
+  const benchmarks=parsed.filter(f=>f.kind==='benchmark');
+  if(benchmarks.length>1)throw Error('Select one benchmark at a time.');
+  const replacing=benchmarks.length===1;
+  const data=replacing?[...benchmarks[0].records.values()]:cases;
+  const results=replacing?[]:[...runs];
+  const references=data.map(c=>c.references.map(tokenize));
+  for(const f of parsed.filter(f=>f.kind==='answers')){
+   const name=f.name.replace(/\.jsonl$/i,'');
+   if(!name||results.some(r=>r.name===name))throw Error('Use a unique run filename: '+f.name);
+   const cells=data.map((c,i)=>{
+    if(!f.records.has(c.id))throw Error(f.name+' is missing '+c.id);
+    return score(f.records.get(c.id),references[i]);
+   });
+   if(f.records.size!==data.length)throw Error(f.name+' has unexpected IDs');
+   const mean=k=>cells.reduce((sum,c)=>sum+c[k],0)/cells.length;
+   results.push({name,cells,exact:mean('match'),f1:mean('f1')});
+  }
+  if(results.length<2)throw Error('Select the benchmark and at least two answer files together.');
+  const previous=+base.value;
+  dataset=replacing?benchmarks[0].name:dataset;
+  cases=data;runs=results;
+  initialize(replacing?0:previous,replacing?1:runs.length-1);
+  $('notice').textContent='';
+ }catch(err){$('notice').textContent=err.message}
+ finally{$('reset').disabled=false;$('open').disabled=false;$('files').value=''}
+}
+$('open').onclick=()=>$('files').click();
+$('files').onchange=e=>loadFiles(e.target.files);
+window.ondragover=e=>{e.preventDefault();$('drop').classList.add('drag')};
+window.ondragleave=()=>$('drop').classList.remove('drag');
+window.ondrop=e=>{e.preventDefault();$('drop').classList.remove('drag');loadFiles(e.dataTransfer.files)};
+function saveFile(text,name,mime){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));
+ a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+$('save').onclick=()=>{
+ const copy=document.documentElement.cloneNode(true);
+ for(const id of ['ranking','base','next','cards','filters','delta','summary','page','notice','dataset','matrix'])
+  copy.querySelector('#'+id).replaceChildren();
+ copy.querySelector('#open').disabled=false;
+ copy.querySelector('#payload').textContent=JSON.stringify({dataset,cases,runs,pair:[+base.value,+next.value]}).replace(/</g,'\\u003c');
+ saveFile('<!doctype html>'+copy.outerHTML,'EvalForge-review.html','text/html');
+};
+function matrix(){
+ const box=$('matrix');box.replaceChildren();
+ if(cases.length>100){$('map').hidden=true;return}
+ $('map').hidden=false;
+ for(const r of runs){
+  const line=add(box,'div','','strip');
+  add(line,'small',r.name);
+  r.cells.forEach((v,i)=>{
+   const btn=add(line,'button',v.match?'✓':'×',v.match?'hit':'miss');
+   btn.title=r.name+' · '+cases[i].id+' · '+v.answer;
+   btn.setAttribute('aria-label',r.name+' '+cases[i].id+(v.match?' match':' miss'));
+   btn.onclick=()=>{
+    if(r!==runs[base.value])next.value=runs.indexOf(r);
+    selectedId=cases[i].id;$('query').value=selectedId;compare();
+    $('cards').scrollIntoView({block:'start'});
+   };
+  });
+ }
+}
+
+initialize(...(pair||[0,1]));
+</script></html>
