@@ -20,3 +20,6 @@ checkpoints/
 /local.jsonl
 /local.json
 /candidate.jsonl
+/board.html
+/board.json
+*.checkpoint.jsonl

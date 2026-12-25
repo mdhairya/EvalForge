@@ -2,13 +2,31 @@
 
 **Catch broken answers even when your QA score goes up.**
 
-Compare two sets of answers from any LLM or RAG pipeline. EvalForge scores them locally, shows exactly which questions regressed, and can fail a CI job on a single lost match. The default workflow needs Python 3.11+ and no API keys, model downloads, or third-party packages.
+Compare saved runs from any LLM or RAG pipeline. EvalForge scores them locally, shows exactly which questions regressed, and can fail a CI job on a single lost match. The default workflow needs Python 3.11+ and no API keys, model downloads, or third-party packages.
 
-## Try it in three commands
+## Compare three runs in your browser
+
+[Download the interactive demo](https://github.com/mdhairya/EvalForge/releases/download/v0.3.0/EvalForge.html) and open it locally, or generate it yourself below.
+
+![EvalForge ranking three synthetic runs and showing the newly incorrect answer](docs/board.png)
 
 ```sh
 git clone https://github.com/mdhairya/EvalForge.git
 cd EvalForge
+python -m evalforge.board data/synthetic_qa.jsonl data/before.jsonl data/after.jsonl data/alternate.jsonl --html board.html --json board.json
+```
+
+Open **board.html** locally. Choose any baseline and candidate. Select **Regressed** to see which answers broke. Expand a case for evidence and all model outputs. **Export filtered JSONL** downloads the matching benchmark cases across all pages, ready to rerun with a live model. The sample runs are hand-authored examples, not live model measurements.
+
+Use two or more answer files with distinct file stems. The first two set the initial comparison. Exact match determines the ranking, with mean token F1 as the tiebreaker. For each answer, token F1 is twice the number of shared normalized tokens, counting repeats, divided by the combined token count, taking the best reference. Empty answers score zero. In the demo, the wrong duration still scores 83.3% F1. Overlap alone cannot establish correctness.
+
+After installation, use `evalforge-board` in place of `python -m evalforge.board`. The self-contained dashboard needs JavaScript. HTML and optional JSON include all inputs and answers, so treat both as private when using sensitive data.
+
+## Run a two-way CI check
+
+From the repository root, generate the report below. Add `--fail-on-regression` to return exit code 1 on the bundled regression.
+
+```sh
 python -m evalforge.cli data/synthetic_qa.jsonl --baseline data/before.jsonl --predictions data/after.jsonl --html review.html --output scores.json
 ```
 
@@ -31,6 +49,12 @@ python -m evalforge.cli data/synthetic_qa.jsonl --openai gpt-4.1-mini --baseline
 ```
 
 Both modes make one sequential request per example with a 120-second socket timeout. A failed request stops the run. Predictions are saved only after the evaluation finishes. For an offline replay, replace `--openai gpt-4.1-mini` with `--predictions candidate.jsonl` and remove `--save-predictions candidate.jsonl`. Model responses can vary across runs.
+
+### Resume a live run
+
+Add `--checkpoint runs/local.checkpoint.jsonl` to a live command after creating the `runs` directory. Each successful answer is flushed to disk. After a provider failure, repeat the command with the same path to skip completed answers. A fully populated checkpoint replays without new inference. The provider configuration is still required.
+
+Use a separate private file per run, with one writer at a time. EvalForge checks provider, model name, prompt, ordered IDs, questions and evidence before reuse. Changing references allows rescoring. If a model tag now points to different weights, use a new path. Corrupt checkpoints stop the run. Keep this file separate from `--save-predictions`, which produces standard answer JSONL at the end.
 
 ## Compare your own answers
 

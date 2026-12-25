@@ -4,12 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "evalforge-local"
-version = "0.2.0"
+version = "0.3.0"
 description = "Reproducible local evaluation of evidence-based question answering"
 requires-python = ">=3.11"
 license = "MIT"
 
 [project.scripts]
+evalforge-board = "evalforge.board:main"
 evalforge = "evalforge.cli:main"
 
 [project.optional-dependencies]
@@ -24,3 +25,6 @@ select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.setuptools]
 packages = ['evalforge']
+
+[tool.setuptools.package-data]
+evalforge = ["board.html"]

@@ -5,6 +5,7 @@ import json
 import logging
 from pathlib import Path
 
+from evalforge.checkpoint import collect
 from evalforge.comparison import compare, load_answers
 from evalforge.core import SentenceRetrieval, evaluate, exact_match, load_dataset
 from evalforge.local_metrics import LocalEmbedder, LocalEntailmentModel
@@ -54,10 +55,21 @@ def main() -> None:
         action="store_true",
         help="exit 1 if any previously matched answer fails",
     )
+    parser.add_argument(
+        "--checkpoint",
+        type=Path,
+        help="save and resume live answers at this private path",
+    )
     args = parser.parse_args()
+    if args.checkpoint and not (args.ollama or args.openai):
+        parser.error("--checkpoint requires --ollama or --openai")
     if args.fail_on_regression and not args.baseline:
         parser.error("--fail-on-regression requires --baseline")
-    paths = [p.resolve() for p in (args.output, args.html, args.save_predictions) if p]
+    paths = [
+        p.resolve()
+        for p in (args.output, args.html, args.save_predictions, args.checkpoint)
+        if p
+    ]
     if len(set(paths)) != len(paths) or any(
         p and p.resolve() in paths
         for p in (args.dataset, args.predictions, args.baseline)
@@ -99,7 +111,10 @@ def main() -> None:
             model = load_answers(args.predictions, dataset)
         else:
             model = SentenceRetrieval()
-        report = evaluate(dataset, model, metrics)
+        source_model = (
+            collect(args.checkpoint, dataset, model) if args.checkpoint else model
+        )
+        report = evaluate(dataset, source_model, metrics)
         if isinstance(model, Provider):
             report["provider"] = model.provider
             report["model"] = model.model

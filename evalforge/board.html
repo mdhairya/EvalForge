@@ -1,0 +1,114 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>EvalForge • Run comparison</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6f9;color:#172945;margin:0;font:15px/1.5 system-ui;overflow-wrap:anywhere}
+main{width:min(1100px,94%);margin:auto;padding-bottom:50px}
+header,nav,section,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;padding:22px 0;font-size:20px;font-weight:750}
+small,label,b{font:600 12px/1.6 monospace;letter-spacing:.04em}
+small,label{color:#53667f}aside{background:#102642;color:white;padding:22px 28px;border-radius:18px}
+h1{font-size:24px;margin:0 0 14px}h2{font-size:18px;margin:10px 0 18px}
+.row{display:grid;grid-template-columns:minmax(80px,1fr) 2fr 72px 72px;padding:7px 0;text-align:right}
+.row span:first-child{text-align:left}.row:first-of-type{color:#99c4d8;font:600 12px monospace}
+i{height:10px;border-radius:3px;background:#304863;display:block}i i{background:#68dec9}
+section{margin:22px 0 14px;align-items:end}
+button,input,select{font:inherit;max-width:100%;background:white;color:inherit;border:1px solid #cdd6e3;padding:9px 12px;border-radius:8px}
+select{display:block;color:#172945;min-width:130px;font:500 15px system-ui}
+button,summary,select{cursor:pointer}button:hover{border-color:#4976af}button[aria-pressed=true]{background:#203f6c;color:white}
+#filters{display:flex;gap:5px;flex-wrap:wrap}input{margin-left:auto}label{max-width:100%}output{margin-left:auto;font-weight:600}
+article{background:white;padding:20px;border:1px solid #dae2eb;border-radius:14px;margin:12px 0}
+b{display:inline-block;background:#edf2f8;border-radius:5px;padding:3px 8px;margin-right:8px}
+.lost{background:#ffe8df;color:#a43319}.won{background:#dbf7ed;color:#00654f}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cell{border-left:3px solid #dfe6ef;padding-left:12px;white-space:pre-wrap}
+.cell small{display:block;margin-bottom:5px}details{margin-top:16px}summary{color:#365984;font-size:14px}p{white-space:pre-wrap}
+footer{justify-content:space-between;margin:18px 0}
+@media(max-width:660px){.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr 54px 54px}.row>*:nth-child(2){display:none}input,output{margin:0;width:100%}aside{padding:16px}nav{gap:5px}button{padding:8px}}
+</style>
+<main>
+<header>◆ EvalForge <small id="dataset"></small></header>
+<aside><h1>Run comparison</h1><div class="row"><span>RUN</span><span></span><span>EXACT</span><span>TOKEN F1</span></div><div id="ranking"></div></aside>
+<section><label>BASELINE<select id="base"></select></label><button id="swap" aria-label="Swap runs">⇄</button><label>CANDIDATE<select id="next"></select></label><output id="delta"></output></section>
+<nav><div id="filters"></div><input type="search" id="query" aria-label="Search cases" placeholder="Search cases"></nav>
+<footer><small id="summary"></small><button id="download">Export filtered JSONL ↓</button></footer>
+<div id="cards"></div>
+<footer><button id="previous">Previous</button><small id="page"></small><button id="forward">Next</button></footer>
+<small>Exact match determines status. Token F1 measures word overlap with the closest reference. A high score can still hide a wrong number.</small>
+</main>
+<script type="application/json" id="payload">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {dataset,cases,runs}=JSON.parse($('payload').textContent);
+const pct=n=>(n*100).toFixed(1)+'%';
+function add(parent,tag,text='',cls=''){
+ const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el
+}
+$('dataset').textContent=dataset+'  /  '+cases.length+' cases';
+for(const r of [...runs].sort((a,b)=>b.exact-a.exact||b.f1-a.f1)){
+ const row=add($('ranking'),'div','','row');
+ add(row,'span',r.name);add(add(row,'i'),'i').style.width=pct(r.exact);
+ add(row,'span',pct(r.exact));add(row,'span',pct(r.f1));
+}
+const base=$('base'),next=$('next');
+runs.forEach((r,i)=>[base,next].forEach(s=>add(s,'option',r.name).value=i));
+next.value=1;
+let status='All',page=0,rows=[],visible=[];
+const labels=['Regressed','Fixed','Missed','Passed'],size=25;
+function compare(){
+ const a=runs[base.value],b=runs[next.value],change=(b.exact-a.exact)*100;
+ $('delta').textContent=(change>0?'+':'')+change.toFixed(1)+' pp exact match';
+ rows=cases.map((c,i)=>{
+  const left=a.cells[i],right=b.cells[i];
+  const rank=left.match?(right.match?3:0):(right.match?1:2);
+  return {c,left,right,rank,i};
+ }).sort((x,y)=>x.rank-y.rank);
+ status='All';page=0;paint()
+}
+for(const [s,other] of [[base,next],[next,base]]){
+ s.onchange=()=>{if(s.value===other.value)other.value=(+s.value+1)%runs.length;compare()}
+}
+$('swap').onclick=()=>{const old=base.value;base.value=next.value;next.value=old;compare()};
+function paint(){
+ const q=$('query').value.toLowerCase();
+ const found=rows.filter(({c,left,right})=>!q||[c.id,c.question,...c.evidence,...c.references,left.answer,right.answer].some(v=>v.toLowerCase().includes(q)));
+ $('filters').replaceChildren();
+ for(const name of ['All',...labels]){
+  const subset=name==='All'?found:found.filter(r=>labels[r.rank]===name);
+  const btn=add($('filters'),'button',name+' '+subset.length);
+  btn.setAttribute('aria-pressed',name===status);
+  if(name===status)visible=subset;
+  btn.onclick=()=>{status=name;page=0;paint()}
+ }
+ $('summary').textContent=visible.length+' of '+cases.length+' cases';
+ $('download').disabled=!visible.length;
+ $('cards').replaceChildren();
+ if(!visible.length)add($('cards'),'p','No matching cases. Try another filter or search.');
+ for(const {c,left,right,rank,i} of visible.slice(page*size,(page+1)*size)){
+  const card=add($('cards'),'article');
+  add(card,'b',labels[rank].toUpperCase(),['lost','won'][rank]||'');add(card,'small',c.id);
+  add(card,'h2',c.question);
+  const grid=add(card,'div','','grid');
+  for(const [label,value] of [[runs[base.value].name,left],[runs[next.value].name,right],['References',null]]){
+   const cell=add(grid,'div','','cell');
+   add(cell,'small',label+(value?' · F1 '+pct(value.f1):''));
+   add(cell,'span',value?value.answer||'(empty)':c.references.join('\n'));
+  }
+  const details=add(card,'details');add(details,'summary','Evidence and all runs');
+  add(details,'p',c.evidence.join('\n')||'No evidence supplied');
+  for(const r of runs)add(details,'p',r.name+' • '+(r.cells[i].match?'Match':'Miss')+' — '+r.cells[i].answer)
+ }
+ $('previous').disabled=!page;$('forward').disabled=(page+1)*size>=visible.length;
+ $('page').textContent=visible.length?'Page '+(page+1)+' / '+Math.ceil(visible.length/size):'';
+}
+$('query').oninput=()=>{page=0;paint()};
+$('previous').onclick=()=>{page--;paint()};$('forward').onclick=()=>{page++;paint()};
+$('download').onclick=()=>{
+ const text=visible.map(({c})=>JSON.stringify(c)).join('\n')+'\n';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/x-ndjson'}));
+ a.download='evalforge-cases.jsonl';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+compare()
+</script></html>
