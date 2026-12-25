@@ -1,18 +1,47 @@
 # EvalForge
 
-EvalForge runs repeatable evaluations of evidence-based question answering with a local, deterministic retrieval baseline. A benchmark row contains a question, acceptable references and optional evidence.
+**Catch broken answers even when your QA score goes up.**
 
-```mermaid
-flowchart LR
-    A[JSONL benchmark] --> B[Validated examples]
-    B --> C[Question and evidence]
-    C --> D[Model adapter]
-    D --> E[Metric runner]
-    B --> E
-    E --> F[JSON report]
+Compare two sets of answers from any LLM or RAG pipeline. EvalForge scores them locally, shows exactly which questions regressed, and can fail a CI job on a single lost match. The default workflow needs Python 3.11+ and no API keys, model downloads, or third-party packages.
+
+## Try it in three commands
+
+```sh
+git clone https://github.com/mdhairya/EvalForge.git
+cd EvalForge
+python -m evalforge.cli data/synthetic_qa.jsonl --baseline data/before.jsonl --predictions data/after.jsonl --html review.html --output scores.json
 ```
 
-## Run locally
+Open **review.html** in your browser. In this synthetic example, two fixes lift exact match from 75% to 87.5%. One answer quietly gets worse. The new answer confuses a 20-second purge with a 45-second drying cycle. Select **Regressed** and expand the evidence to see why.
+
+![EvalForge report highlighting a wrong duration despite a higher overall score](docs/review.png)
+
+## Compare your own answers
+
+Create a UTF-8 benchmark with one JSON object per line. Save it as `qa.jsonl`.
+
+```json
+{"id":"delivery","question":"How long does delivery take?","references":["Two days","2 days"],"evidence":["Delivery takes two days."]}
+```
+
+Save each run separately with one string answer per ID. For example, put this in `current.jsonl`.
+
+```json
+{"id":"delivery","answer":"2 days"}
+```
+
+```sh
+python -m evalforge.cli qa.jsonl --predictions current.jsonl --html review.html
+```
+
+- **Compare runs.** Add `--baseline previous.jsonl` using the same answer format. Order is irrelevant. Missing, duplicate or unknown IDs raise errors. Empty answers count as misses.
+- **Protect CI.** Add `--fail-on-regression` with a baseline. Exit code 1 means at least one prior exact match was lost. Reports are written first. A successful run returns 0 and input errors return 2.
+- **Review privately.** HTML contains questions, references, evidence and answers. Keep sensitive reports out of public repositories. JSON goes to stdout unless you specify `--output`.
+- **Start without model output.** Omit `--predictions` to run the bundled sentence retriever.
+
+A fix changes a miss to a match. A regression changes a match to a miss. Passed and missed cases retain their previous result. These labels use normalized exact match only. A good paraphrase can still fail, so review flagged answers before drawing conclusions.
+
+## Development setup
 
 Python 3.11 or later is required. The retrieval baseline uses the standard library.
 

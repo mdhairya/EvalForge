@@ -5,9 +5,11 @@ import json
 import logging
 from pathlib import Path
 
+from evalforge.comparison import compare, load_answers
 from evalforge.core import SentenceRetrieval, evaluate, exact_match, load_dataset
 from evalforge.local_metrics import LocalEmbedder, LocalEntailmentModel
 from evalforge.metrics import EvidenceMetrics, SemanticSimilarity
+from evalforge.report import render
 
 
 def main() -> None:
@@ -23,7 +25,31 @@ def main() -> None:
     parser.add_argument("--entailment-index", type=int, choices=range(3))
     parser.add_argument("--contradiction-index", type=int, choices=range(3))
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    parser.add_argument(
+        "--predictions",
+        type=Path,
+        help="JSONL answers keyed by id instead of retrieval",
+    )
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        help="previous JSONL answers for exact-match comparison",
+    )
+    parser.add_argument("--html", type=Path, help="write an offline review page")
+    parser.add_argument(
+        "--fail-on-regression",
+        action="store_true",
+        help="exit 1 if any previously matched answer fails",
+    )
     args = parser.parse_args()
+    if args.fail_on_regression and not args.baseline:
+        parser.error("--fail-on-regression requires --baseline")
+    paths = [p.resolve() for p in (args.output, args.html) if p]
+    if len(set(paths)) != len(paths) or any(
+        p and p.resolve() in paths
+        for p in (args.dataset, args.predictions, args.baseline)
+    ):
+        parser.error("use distinct input and output paths")
     if args.nli_model and (
         args.entailment_index is None or args.contradiction_index is None
     ):
@@ -51,10 +77,19 @@ def main() -> None:
             )
             metrics["groundedness"] = evidence.groundedness
             metrics["factual_consistency"] = evidence.factual_consistency
-        report = evaluate(dataset, SentenceRetrieval(), metrics)
+        model = (
+            load_answers(args.predictions, dataset)
+            if args.predictions
+            else SentenceRetrieval()
+        )
+        report = evaluate(dataset, model, metrics)
+        if args.baseline:
+            compare(report, dataset, load_answers(args.baseline, dataset))
         output = (
             json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
         )
+        if args.html:
+            args.html.write_text(render(report, dataset), encoding="utf-8")
         if args.output:
             args.output.write_text(output, encoding="utf-8")
             logging.info(
@@ -62,6 +97,10 @@ def main() -> None:
             )
         else:
             print(output, end="")
+        if args.fail_on_regression and report["comparison"]["regressed"]:
+            parser.exit(
+                1, "Exact-match regression detected. See report for affected IDs.\n"
+            )
     except (ImportError, ValueError, OSError, RuntimeError) as error:
         parser.exit(2, f"error: {error}\n")
 

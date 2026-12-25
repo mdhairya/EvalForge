@@ -14,3 +14,6 @@ checkpoints/
 *.safetensors
 *.pt
 *.onnx
+
+/review.html
+/scores.json

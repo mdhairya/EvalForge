@@ -106,7 +106,7 @@ def load_dataset(path: Path) -> list[Example]:
 
 def evaluate(
     examples: list[Example],
-    model: Model,
+    model: Model | dict[str, str],
     metrics: dict[str, Metric],
 ) -> dict:
     """Produce per-example scores and macro means without exposing references to the model."""
@@ -115,7 +115,11 @@ def evaluate(
     rows = []
     totals: Counter[str] = Counter()
     for example in examples:
-        answer = model(example.question, example.evidence)
+        answer = (
+            model[example.id]
+            if isinstance(model, dict)
+            else model(example.question, example.evidence)
+        )
         scores = {name: metric(answer, example) for name, metric in metrics.items()}
         totals.update(scores)
         rows.append({"id": example.id, "answer": answer, "scores": scores})
